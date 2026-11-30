@@ -52,7 +52,7 @@ jobs:
       - name: Save MP3 as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mainichi-radio-2026-10-28
+          name: mainichi-radio-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             site/episode.mp3
             site/episode.json
@@ -71,6 +71,19 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 24); do
+            if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "github-pages" and .expired == false) | .id' | grep -q '[0-9]'; then
+              sleep 10
+              exit 0
+            fi
+            sleep 5
+          done
+          echo 'Pages artifact not visible yet' >&2
+          exit 1
       - name: Deploy Pages
         uses: actions/deploy-pages@v4
         id: deploy
